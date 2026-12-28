@@ -108,9 +108,12 @@ void ui_input_only(void) {
     }
 #if BOARD_SMK37
     {   /* a pad hit lands on its own step (the grid) and flashes; plat_pads bits are note keys, so map
-         * white key w (== pad w in grid mode) through SMK_WHITE_NOTE */
-        uint32_t pads=plat_pads();
-        for(k=0;k<16u;k++) if((pads>>SMK_WHITE_NOTE[k])&1u) {
+         * white key w (== pad w in grid mode) through SMK_WHITE_NOTE. Edge-triggered: a held pad must not
+         * re-trigger every frame (that would restart the voice and freeze it) */
+        static uint32_t pads_prev;
+        uint32_t pads=plat_pads(), neu=pads & ~pads_prev;
+        pads_prev=pads;
+        for(k=0;k<16u;k++) if((neu>>SMK_WHITE_NOTE[k])&1u) {
             om_trigger_at((int)k,127,(int)k); show_hit((int)k); padled_hit_at[k]=plat_ms()+120u;
         }
     }
