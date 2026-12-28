@@ -60,6 +60,12 @@ static void panel_init(void)
         panel = p;
     if (!panel_valid(&panel))
         panel = PANEL_DEFAULT;
+#if BOARD_SMK37
+    /* PLAY and REC are the printed SEQ PLAY / SEQ REC (smk_input.h ids 16/17); a stale stored panel must not
+     * move them onto KNOB BANK or anywhere else */
+    panel.btn[B_PLAY] = 16;
+    panel.btn[B_REC] = 17;
+#endif
 }
 
 #define SETUP_IDLE_MS 30000u
