@@ -91,16 +91,15 @@ void ui_input_only(void) {
         ui.rec_held=0;
     }
 #if BOARD_SMK37
-    {   /* a pad hit lands on its own step (the grid) and flashes, a key on the nearest one */
+    {   /* a pad hit lands on its own step (the grid) and flashes; plat_pads bits are note keys, so map
+         * white key w (== pad w in grid mode) through SMK_WHITE_NOTE */
         uint32_t pads=plat_pads();
-        for(k=0;k<NKEYS;k++) if(down & (1u<<k)) {
-            if(k<16 && (pads>>k)&1u) { om_trigger_at(k,127,k); show_hit(k); padled_hit_at[k]=plat_ms()+120u; }
-            else trigger_key(k,127);
+        for(k=0;k<16u;k++) if((pads>>SMK_WHITE_NOTE[k])&1u) {
+            om_trigger_at((int)k,127,(int)k); show_hit((int)k); padled_hit_at[k]=plat_ms()+120u;
         }
     }
-#else
-    for(k=0;k<NKEYS;k++) if(down & (1u<<k)) trigger_key(k,127);
 #endif
+    for(k=0;k<NKEYS;k++) if(down & (1u<<k)) trigger_key(k,127);
     ui.keys=keys; ui.buttons=buttons;
     for(k=0;k<NE;k++) { int d=plat_enc(k);
         if(d && k==EN_SELECT) {
