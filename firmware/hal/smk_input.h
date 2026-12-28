@@ -53,8 +53,8 @@
 #define SMK_NPAD 16u
 #define SMK_NLED 19u
 #define SMK_KEY_F3 5u             /* keybed key 5 = F3: keys 5..31 are the FM-1's 27 note keys (bits 0..26) */
-#define SMK_DEB_RELEASE 4u        /* frames open in a row: a button release (~6 ms) */
-#define SMK_DEB_PRESS 2u          /* frames closed in a row: a button press (~3 ms) */
+#define SMK_DEB_RELEASE 16u       /* frames open in a row: a button release (~25 ms) */
+#define SMK_DEB_PRESS 16u         /* frames closed in a row: a button press (~25 ms) */
 #define SMK_KEY_REL 3u            /* frames with contact 1 open: a key release (~5 ms) */
 #define SMK_ENC_DIV 4             /* decoder counts a step: a detent is a whole quadrature cycle (the stock's 2
                                    * gave two UI steps a click, as the FM-1 has one) */
@@ -77,8 +77,10 @@ static const uint8_t SMK_KEYC[FM1_NKEY][2] = {
 /* button id -> matrix code (stock table). Printed names (confirmed on a unit, 2026-10-09):
  * 0 KNOB BANK, 1 FADER BANK, 2 <, 3 >, 4 OCTAVE-, 5 OCTAVE+, 6 ARP, 7 NOTE REPEAT, 8 SCALE, 9 CHORD,
  * 10 GLOBE, 11 BT, 12 PATCH, 13 PARA, 14 FX, 15 SEQ, 16 SEQ PLAY, 17 SEQ REC */
-static const uint8_t SMK_BTNC[FM1_NBTN] = {0x26, 0x76, 0x96, 0x56, 0x66, 0x36, 0x75, 0x65, 0x25,
-                                            0x45, 0x15, 0x86, 0x95, 0x55, 0x85, 0x35, 0x16, 0x46};
+/* KNOB BANK (id 0) and SEQ PLAY (id 16) matrix codes swapped against the stock table: on the tested unit the
+ * printed SEQ PLAY sits at 0x26 and KNOB BANK at 0x16, so id 16 (FM-1 PLAY) must read 0x26 */
+static const uint8_t SMK_BTNC[FM1_NBTN] = {0x16, 0x76, 0x96, 0x56, 0x66, 0x36, 0x75, 0x65, 0x25,
+                                            0x45, 0x15, 0x86, 0x95, 0x55, 0x85, 0x35, 0x26, 0x46};
 /* encoder i: A and B matrix codes (stock table; K1..K8 order to confirm) */
 static const uint8_t SMK_ENCC[FM1_NENC][2] = {{0x97, 0xa7}, {0x37, 0x47}, {0x17, 0x27}, {0xb7, 0xc7},
                                                {0x57, 0x67}, {0x77, 0x87}, {0xd7, 0xe7}, {0xf7, 0x07}};
@@ -594,13 +596,17 @@ static void fm1_input_scan(void)
 /* ------------------------------------------------------- main-loop API --- */
 static inline uint32_t fm1__lock(void)
 {
+#ifndef FM1_HOST_TEST
     __asm__ volatile("cli" ::: "memory");
+#endif
     return 0;
 }
 static inline void fm1__unlock(uint32_t v)
 {
     (void)v;
+#ifndef FM1_HOST_TEST
     __asm__ volatile("csync\n\tsti" ::: "memory");
+#endif
 }
 
 static int32_t fm1_enc_take(uint32_t e)

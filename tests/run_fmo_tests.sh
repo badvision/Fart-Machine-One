@@ -46,3 +46,5 @@ for spec in "fart-machine-one-smk37.fwsc SMK-37 Pro_900" "fart-machine-one-smk37
 done
 $CC -DBOARD_SMK37=1 -o build/fmo/ldr_test_smk tests/ldr_test.c
 build/fmo/ldr_test_smk build/fmo/smk_new.fwsc build/fmo/smk_new.fwsc
+$CC -DFM1_HOST_TEST -DBOARD_SMK37=1 -Ifirmware/hal -o build/fmo/smk_btn_debounce_test tests/smk_btn_debounce_test.c
+build/fmo/smk_btn_debounce_test
