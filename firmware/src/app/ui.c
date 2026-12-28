@@ -32,6 +32,46 @@ static void show_hit(int k) {
     ui.scene_dirty=1;
 }
 static void trigger_key(int k,int velocity) {om_trigger(k,velocity);show_hit(k);}
+#if BOARD_SMK37
+/* the 4 faders, soft takeover: a fader acts only once it moves (and after a bank change there is none:
+ * they are fixed to the four dials). Same ranges as the KNOB 1..4 encoders. */
+static void smk_faders(void)
+{
+    static uint8_t last[4] = {0xFF,0xFF,0xFF,0xFF};
+    uint32_t i;
+    for(i=0;i<4u;i++) {
+        uint32_t v=fm1_in.fader[i]; const om_param_t *info=om_param_info((int)i); int32_t val;
+        if(last[i]==0xFF||v==last[i]) { last[i]=(uint8_t)v; continue; }
+        last[i]=(uint8_t)v;
+        val=info->lo+(int32_t)((v*(info->hi-info->lo))/127u);
+        proj.par[i]=(int16_t)val; om_set(i,val); ui.controls_dirty=1;
+    }
+}
+/* the 10 outer keys (keybed 0..4 and 32..36): play samples through the normal key path, the first ten
+ * sounds of the cycle (low keys -> 0..4, high keys -> 5..9) */
+static void smk_extkeys(void)
+{
+    int32_t e;
+    while((e=smk_extkey_take())>=0) {
+        uint32_t k=(uint32_t)(e>>8); uint8_t v=(uint8_t)(e&0xFFu);
+        trigger_key(k<5u?(int)k:(int)(k-27u), v?v:127);
+    }
+}
+/* pad hit flash: a struck pad lights bright teal for a moment, on top of the grid */
+static uint32_t padled_hit_at[16];
+/* the 16 pads as the step grid: a hit flashes teal, the playhead bright, a recorded step dim */
+static void smk_padleds(uint32_t now)
+{
+    uint32_t p;
+    for(p=0;p<16u;p++) {
+        if(padled_hit_at[p] && now<padled_hit_at[p]) padled_set(p,0,224,200);
+        else if(om_seq_playing&&p==om_seq_step) padled_set(p,242,120,72);
+        else if(om_seq_mask[p]) padled_set(p,30,90,30);
+        else padled_set(p,0,0,0);
+    }
+    padled_flush();
+}
+#endif
 static void quiet(void) { om_panic(); ui.puff_mask=0; ui.scene_dirty=1; }
 void ui_input_only(void) {
     uint32_t keys=plat_keys(),down=keys & ~ui.keys,buttons=plat_buttons(),pkt; int k;
@@ -50,7 +90,17 @@ void ui_input_only(void) {
         if(ui.rec_held && !ui.rec_cleared)om_seq_toggle_record();
         ui.rec_held=0;
     }
+#if BOARD_SMK37
+    {   /* a pad hit lands on its own step (the grid) and flashes, a key on the nearest one */
+        uint32_t pads=plat_pads();
+        for(k=0;k<NKEYS;k++) if(down & (1u<<k)) {
+            if(k<16 && (pads>>k)&1u) { om_trigger_at(k,127,k); show_hit(k); padled_hit_at[k]=plat_ms()+120u; }
+            else trigger_key(k,127);
+        }
+    }
+#else
     for(k=0;k<NKEYS;k++) if(down & (1u<<k)) trigger_key(k,127);
+#endif
     ui.keys=keys; ui.buttons=buttons;
     for(k=0;k<NE;k++) { int d=plat_enc(k);
         if(d && k==EN_SELECT) {
@@ -71,6 +121,11 @@ void ui_input_only(void) {
     }
     plat_play_red(om_seq_recording);
     plat_leds((om_seq_playing?(1u<<B_PLAY):0u)|(om_seq_recording?(1u<<B_REC):0u),keys | om_active_keys);
+#if BOARD_SMK37
+    smk_faders();
+    smk_extkeys();
+    smk_padleds(plat_ms());
+#endif
 }
 static void draw_scene(uint32_t now) {
     uint32_t i; int reacting=0;
