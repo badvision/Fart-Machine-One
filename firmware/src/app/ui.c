@@ -73,8 +73,8 @@ static void smk_padleds(uint32_t now)
 }
 #endif
 #if BOARD_SMK37
-static uint32_t play_gate;
-static uint8_t play_held, play_held2;
+static uint32_t play_up;
+static uint8_t play_locked;
 #endif
 static void quiet(void) { om_panic(); ui.puff_mask=0; ui.scene_dirty=1; }
 void ui_input_only(void) {
@@ -82,14 +82,15 @@ void ui_input_only(void) {
     uint32_t pressed=buttons & ~ui.buttons, released=ui.buttons & ~buttons;
     while(om_take_seq_hit(&k))show_hit(k);
 #if BOARD_SMK37
-    if(pressed & (1u<<B_PLAY)) play_held=1;
-    if(released & (1u<<B_PLAY)) play_held=0;
-    if(pressed & (1u<<B_PLAY) && !play_held2 && plat_ms()-play_gate>=250u) {   /* one toggle per physical press */
-        play_held2=1; play_gate=plat_ms();
+    /* one action per physical press: act on the confirmed press edge, then ignore the button until it has
+     * been released for 25 ms (holding never re-triggers) */
+    if(pressed & (1u<<B_PLAY) && !play_locked) {
+        play_locked=1;
         om_seq_toggle_play();
         if(om_seq_playing) {ui.puff_mask=0;ui.scene_dirty=1;}
     }
-    if(released & (1u<<B_PLAY)) play_held2=0;
+    if(!(buttons & (1u<<B_PLAY)) && play_locked && plat_ms()-play_up>=25u) play_locked=0;
+    if(buttons & (1u<<B_PLAY)) play_up=plat_ms();
 #else
     if(pressed & (1u<<B_PLAY)) {
         om_seq_toggle_play();
