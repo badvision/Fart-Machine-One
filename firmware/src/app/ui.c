@@ -84,7 +84,7 @@ void ui_input_only(void) {
 #if BOARD_SMK37
     /* one action per physical press: act on the confirmed press edge, then ignore the button until it has
      * been released for 25 ms (holding never re-triggers) */
-    if(pressed & (1u<<B_PLAY) && !play_locked) {
+    if(((pressed | (buttons & (1u<<B_PLAY) && om_seq_playing)) & (1u<<B_PLAY)) && !play_locked) {
         play_locked=1;
         om_seq_toggle_play();
         if(om_seq_playing) {ui.puff_mask=0;ui.scene_dirty=1;}
