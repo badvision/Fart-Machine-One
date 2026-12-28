@@ -43,6 +43,15 @@ The test suite covers sample import, playback, effects, panel/MIDI controls,
 sequencer timing, overdubbing, stop/clear, encoders, USB audio, TRS MIDI and storage.
 When a firmware package exists, it also checks OTA handling against that package.
 
+Target board: `BOARD=smk37 sh build.sh` (or `sh build.sh --board smk37`) builds FMO for the
+SMK-37 (beta): `-DBOARD_SMK37=1` for the app and the update loader, identity `SMK-37 Pro_900` (release
+`SMK-37 Pro_9XY`), the SMK flash layout (PRCT 0x9D000, the stock region table with USRTRIM / USRFLASH) and the
+package `build/fart-machine-one-smk37.fwsc`. `MODEL=elite` or `MODEL=mke` builds the same firmware under the
+SMK-37 Elite's or the MKE-P37's model name (`build/fart-machine-one-smk37-elite.fwsc`,
+`-mke.fwsc`), so the stock updater still takes that unit's factory package. Controls: [SMK37.md](SMK37.md).
+The intermediate files (`build/omni.bin`, `build/loader/ota.bin`) are shared: build the FM-1 again before
+`tests/run_tests.sh`. The default stays the FM-1, byte for byte.
+
 ## Optional browser preview
 
 Install Emscripten SDK 4.0.23 and source its `emsdk_env.sh`, then:

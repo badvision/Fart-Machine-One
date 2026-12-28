@@ -6,6 +6,8 @@ instruments.
 
 ![Fart Machine One screen](docs/images/screen-playing.png)
 
+**M-Vave SMK-37:** see [SMK-37 instructions](SMK37.md).
+
 ## Install: from download to first fart
 
 You do **not** need to build the firmware. You will need:

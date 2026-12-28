@@ -1,0 +1,93 @@
+# smk37-port.yaml: every decision for the Fart Machine One -> SMK-37 port.
+# Filled from the owner's answers (AGENTS.md step 0); implemented in step 4.
+
+firmware:
+  name: Fart Machine One          # unchanged on the SMK-37; packages carry the -smk37 stem
+  upstream: https://github.com/adamcharleswilsonmusic-code/Fart-Machine-One
+  base: main @ 2026-12-27 (copied tree, no common history with Felucca/SLOOP)
+  family: other                   # Felucca-style hal/ (firmware/hal/fm1_*.h), own build and storage
+  board_layer: by_hand            # docs/01-hardware.md as datasheet; genkigenki/Felucca smk37 commits as the model
+  lost_on_smk:
+    - TRS MIDI IN / MIDI clock in over TRS (PH8 is a matrix row on the SMK)
+  priorities:
+    - the 16-step loop and its pads grid
+    - the four effect knobs (reverb, delay amount, delay time, feedback)
+    - keys playing the ten samples with factory velocity
+
+delivery:
+  mode: fork                      # owner: a fork under badvision, SMK-37 specific, linked to the original; no upstream PR
+  pr: ""
+  fork: badvision/Fart-Machine-One, branch smk37
+  package: fart-machine-one-smk37.fwsc, fart-machine-one-smk37-elite.fwsc, fart-machine-one-smk37-mke.fwsc
+  usb_name: keep the firmware's own USB/MIDI name
+  data_family: FRTMACH            # own family: FMO storage is not Felucca's layout (magic "X0X0")
+  copyright: badvision (github)
+
+models:
+  - pro                           # also Starrykey 37 Play
+  - elite
+  - mke
+
+keys:
+  middle: fm1                     # keys 5..31 = the FM-1's 27 keys, factory velocity curves
+  outer: custom                   # the 10 outer keys play samples through the normal key path
+  velocity: factory
+
+pads:
+  pattern: steps                  # 16-step sequencer grid; lit while the step plays; tap records/triggers
+  order: reading                  # pads 1-8 top row (hardware 0..7), 9-16 bottom (8..15)
+  colours: screen
+  idle: dark
+  playhead: bright
+  velocity: true
+
+faders:
+  pattern: custom
+  fixed: [reverb, delay amount, delay time, delay feedback]   # the four KNOBs, soft takeover
+  takeover: soft
+  screen: bar
+
+wheels:
+  pitch:
+    target: bend
+    range_semitones: 2
+    applies_to: all               # bends sample playback rate
+  mod:
+    target: vibrato
+    detail: LFO on playback rate while held
+  calibration: auto
+
+rules:
+  no_doubles: true
+  doubles_allowed: []
+
+knobs:
+  layout: fm1                     # K1 MASTER, K2 SELECT (tempo), K5-K8 = KNOB 1-4 (reverb, delay, delay time, feedback)
+  K1: master
+  K2: select
+  K3: algorithm                   # unused by FMO
+  K4: presets                     # unused by FMO
+  K5: dial 1                      # reverb
+  K6: dial 2                      # delay amount
+  K7: dial 3                      # delay time
+  K8: dial 4                      # delay feedback
+  step: detent
+
+buttons:
+  map: printed
+  names: firmware
+  extra:
+    KNOB BANK: ""
+    FADER BANK: ""
+    "<": page back
+    ">": page forward
+
+screen:
+  style: keep                     # FMO's own UI, colours and places unchanged
+  rules:
+    - the screen shows what you touch first
+    - no hidden modes; play first
+
+pedal: none
+modes: {}
+open_questions: []
