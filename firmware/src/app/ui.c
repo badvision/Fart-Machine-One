@@ -72,12 +72,14 @@ static void smk_padleds(uint32_t now)
     padled_flush();
 }
 #endif
+static uint32_t play_gate;
 static void quiet(void) { om_panic(); ui.puff_mask=0; ui.scene_dirty=1; }
 void ui_input_only(void) {
     uint32_t keys=plat_keys(),down=keys & ~ui.keys,buttons=plat_buttons(),pkt; int k;
     uint32_t pressed=buttons & ~ui.buttons, released=ui.buttons & ~buttons;
     while(om_take_seq_hit(&k))show_hit(k);
-    if(pressed & (1u<<B_PLAY)) {
+    if(pressed & (1u<<B_PLAY) && plat_ms()-play_gate>=250u) {   /* debounced: one toggle per press */
+        play_gate=plat_ms();
         om_seq_toggle_play();
         if(om_seq_playing) {ui.puff_mask=0;ui.scene_dirty=1;}
     }
