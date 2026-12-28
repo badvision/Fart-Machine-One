@@ -19,4 +19,5 @@ PY="${PYTHON:-python3}"
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
     docker info >/dev/null 2>&1 || { echo "build.sh: Docker is not running"; exit 1; }
 fi
+export BOARD="${BOARD:-fm1}"     # read by tools/build.py (--board overrides it)
 exec "$PY" tools/build.py "$@"

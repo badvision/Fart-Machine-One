@@ -95,7 +95,7 @@ static int ldr_prog(uint32_t off, const void *p, uint32_t n)
 {
     const uint8_t *s = p;
     uint32_t i;
-    if (off < 0x4000u || off + n > 0x93000u || ((off & 0xFFu) + n) > 256u) bad_range++;
+    if (off < 0x4000u || off + n > T_APP_HI || ((off & 0xFFu) + n) > 256u) bad_range++;
     for (i = 0; i < n; i++) nor[off + i] &= s[i];
     return 0;
 }
@@ -136,6 +136,43 @@ static uint32_t flash_off(const uint8_t *lg)        /* flash.bin offset in the l
 
 static int check(const char *what, int ok) { printf("%-56s %s\n", what, ok ? "ok" : "FAIL"); return ok ? 0 : 1; }
 
+static void put_record_at(uint32_t at)              /* a valid update record (the SPL runs the loader) */
+{
+    uint8_t r[112] = {0};
+    r[2] = 0x0D; r[3] = 0x5A; r[4] = 0x01; r[5] = 0x5A; r[6] = 0x41; r[7] = 0x54;
+    ota_wr16(r, ota_crc16(r + 2, 78, 0));
+    memcpy(nor + at, r, sizeof r);
+}
+
+#if BOARD_SMK37
+/* the SMK's protected ranges: a pattern, and a valid-looking record in BTIF, USRTRIM and USR */
+static const uint32_t PROT[][2] = {{0xC0000u, 0xC2000u}, {0xF4000u, 0xFE000u}, {0xFF000u, 0x100000u}};
+static uint8_t prot_img[sizeof nor];
+static void protect_fill(void)
+{
+    uint32_t i, k;
+    for (k = 0; k < sizeof PROT / sizeof PROT[0]; k++)
+        for (i = PROT[k][0]; i < PROT[k][1]; i++)
+            nor[i] = (uint8_t)(i * 13u + 5u);
+    memcpy(nor + 0xC1224u, "trimdat", 8);
+    put_record_at(0xC1F00u);                       /* USRTRIM sector: must never be erased */
+    put_record_at(0xC0F00u);                       /* BTIF */
+    put_record_at(0xF4F00u);                       /* USR */
+    memcpy(prot_img, nor, sizeof nor);
+}
+static int protect_ok(void)
+{
+    uint32_t k;
+    for (k = 0; k < sizeof PROT / sizeof PROT[0]; k++)
+        if (memcmp(nor + PROT[k][0], prot_img + PROT[k][0], PROT[k][1] - PROT[k][0]))
+            return 0;
+    return 1;
+}
+#else
+static void protect_fill(void) {}
+static int protect_ok(void) { return 1; }
+#endif
+
 int main(int argc, char **argv)
 {
     size_t olen;
@@ -173,12 +210,13 @@ int main(int argc, char **argv)
     {
         uint8_t save = logical[nfo + 0x4000 + 5];
         logical[nfo + 0x4000 + 5] ^= 0x5A;           /* app area head no longer decrypts */
-        memcpy(nor, old + ofo, 0x93000);
+        memcpy(nor, old + ofo, T_APP_HI);
         erases = 0;
         rc = ldr_session();
         bad += check("foreign key / damaged app head refused, nothing erased", rc == -6 && erases == 0);
         logical[nfo + 0x4000 + 5] = save;
     }
+    bad += check("protected ranges untouched (SMK: BTIF, USRTRIM, USR, key_mac)", protect_ok());
     printf("%s\n", bad ? "LOADER TEST FAILED" : "loader test passed");
     return bad != 0;
 }
