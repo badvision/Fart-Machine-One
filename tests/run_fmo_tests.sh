@@ -26,3 +26,23 @@ if [ -f build/fart-machine-one.fwsc ]; then
   $CC tests/ota_test.c -o build/fmo/ota_test
   build/fmo/ota_test build/fart-machine-one.fwsc
 fi
+
+# SMK-37 Pro (BOARD_SMK37): the flash map, the store owner tag, the package layout, the OTA staging
+# and the loader windows on SMK-layout packages (made here from the FM-1 binaries: only the layout
+# and the protocol are under test)
+$CC -DBOARD_SMK37=1 -Ifirmware/hal -o build/fmo/smk_flash_test tests/smk_flash_test.c
+build/fmo/smk_flash_test
+$CC -DBOARD_SMK37=1 -Ifirmware/hal -o build/fmo/smk_owner_test tests/smk_owner_test.c
+build/fmo/smk_owner_test
+python3 tools/fm1pkg_make.py --board smk37 build/omni.bin build/loader/ota.bin build/fmo/smk_new.fwsc >/dev/null
+python3 tests/smk_pkg_test.py build/fmo/smk_new.fwsc
+for m in 0 1 2; do                       # the MODEL=elite / mke builds of ota.c
+  $CC -DBOARD_SMK37=1 -DT_MODEL=$m -o build/fmo/ota_test_smk$m tests/ota_test.c
+  build/fmo/ota_test_smk$m build/fmo/smk_new.fwsc
+done
+for spec in "fart-machine-one-smk37.fwsc SMK-37 Pro_900" "fart-machine-one-smk37-elite.fwsc SMK-37 Elite_900" "fart-machine-one-smk37-mke.fwsc MKE-P37_900"; do
+  set -- $spec
+  [ -f "build/$1" ] && python3 tests/smk_pkg_test.py "build/$1" "$2"
+done
+$CC -DBOARD_SMK37=1 -o build/fmo/ldr_test_smk tests/ldr_test.c
+build/fmo/ldr_test_smk build/fmo/smk_new.fwsc build/fmo/smk_new.fwsc

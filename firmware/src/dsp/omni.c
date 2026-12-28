@@ -13,6 +13,10 @@
 #define OM_POOL __attribute__((section(".pool")))
 #endif
 #include "plate.h"
+#if BOARD_SMK37
+extern volatile int16_t smk_bend14;   /* the pitch wheel, -8192..8191 (main.c) */
+extern volatile uint8_t smk_modw;     /* the mod wheel, 0..127: vibrato depth */
+#endif
 static const om_param_t params[P_NPARAMS] = {
     {"REVERB",0,100,15}, {"DELAY",0,100,0}, {"TIME ms",80,500,240}, {"REPEATS",0,70,25}
 };
@@ -27,7 +31,14 @@ static command_t queue[QN];
 static volatile uint32_t qw, qr, panic_pending;
 static int par[P_NPARAMS];
 static float rev_mix, echo_mix, feedback, delay_frames;
-typedef struct { uint32_t frame, half, age; int key, active; float gain; } voice_t;
+typedef struct {
+#if BOARD_SMK37
+    float frame;                 /* (bend and vibrato move it fractionally) */
+#else
+    uint32_t frame;
+#endif
+    uint32_t half, age; int key, active; float gain;
+} voice_t;
 static voice_t voices[FMO_VOICES];
 static uint32_t age;
 #define ECHO_N 22052u
@@ -92,6 +103,14 @@ static void seq_record_hit(int key,int velocity) {
      * at the imminent boundary. It joins playback on the next circuit. */
     if(step!=om_seq_step)seq_skip[step]|=1u<<canonical;
 }
+#if BOARD_SMK37
+static void seq_record_at(int key,int velocity,int step) {   /* a pad hit: its own step, no quantising */
+    int canonical=0;
+    while(fmo_map[canonical]!=fmo_map[key])canonical++;
+    om_seq_mask[step&15]|=1u<<canonical;seq_velocity[step&15][canonical]=(uint8_t)velocity;
+    if((step&15)!=om_seq_step)seq_skip[step&15]|=1u<<canonical;
+}
+#endif
 static void post(int type, int a, int b) {
     uint32_t w = qw;
     if (w - qr >= QN) { om_dropped++; return; }
@@ -100,6 +119,9 @@ static void post(int type, int a, int b) {
 }
 void om_set(int p, int v) { if (p >= 0 && p < P_NPARAMS) post(1,p,v); }
 void om_trigger(int k, int v) { if (k >= 0 && k < FMO_KEYS && v > 0) post(0,k,v > 127 ? 127 : v); }
+#if BOARD_SMK37
+void om_trigger_at(int k, int v, int step) { if (k >= 0 && k < FMO_KEYS && v > 0) post(6,k|(step<<16),v > 127 ? 127 : v); }
+#endif
 void om_seq_toggle_play(void) {post(2,0,0);}
 void om_seq_toggle_record(void) {post(3,0,0);}
 void om_seq_clear(void) {post(4,0,0);}
@@ -130,7 +152,14 @@ void om_render(int32_t *out, uint32_t n, uint32_t gain_q12) {
         else if(c.type==0) {
             start_voice(c.a,c.b);
             if(om_seq_recording)seq_record_hit(c.a,c.b);
-        } else if(c.type==2) {
+        }
+#if BOARD_SMK37
+        else if(c.type==6) {
+            start_voice(c.a&0xFFFF,c.b);
+            if(om_seq_recording)seq_record_at(c.a&0xFFFF,c.b,c.a>>16);
+        }
+#endif
+        if(c.type==2) {
             if(om_seq_playing) {seq_stop();clear_sound();} else seq_start();
         } else if(c.type==3) {
             om_seq_recording=(uint8_t)!om_seq_recording;
@@ -150,11 +179,22 @@ void om_render(int32_t *out, uint32_t n, uint32_t gain_q12) {
         delay_frames+=0.0002f*((float)par[P_TIME]*44.1f-delay_frames);
         for(j=0;j<FMO_VOICES;j++) if(voices[j].active) {
             voice_t *v=&voices[j]; const fmo_sample_t *s=&fmo_samples[fmo_map[v->key]];
+#if BOARD_SMK37
+            uint32_t a=(uint32_t)v->frame, b=a+1u<s->length?a+1u:a;
+            float x=(float)s->data[a], rate=1.0f+(float)smk_bend14*0.000015f
+                  + 0.0003f*((float)smk_modw-64.0f);   /* +-2 semitones of bend, a little vibrato */
+#else
             uint32_t a=v->frame, b=a+1u<s->length?a+1u:a;
             float x=(float)s->data[a];
+#endif
             if(v->half) x=0.5f*(x+(float)s->data[b]);
             dry+=x*(1.0f/32768.0f)*v->gain*0.32f;
-            v->half^=1u; if(!v->half && ++v->frame>=s->length) v->active=0;
+            v->half^=1u;
+#if BOARD_SMK37
+            { float nf=v->frame+rate; if(!v->half && nf>=(float)s->length) v->active=0; else v->frame=nf; }
+#else
+            if(!v->half && ++v->frame>=s->length) v->active=0;
+#endif
         }
         off=(uint32_t)delay_frames; at=(echo_pos+ECHO_N-off)%ECHO_N; next=(at+ECHO_N-1u)%ECHO_N;
         delayed=echo[at]+(echo[next]-echo[at])*(delay_frames-(float)off);

@@ -64,6 +64,7 @@ static uint32_t lit_btn, lit_keys;
 uint32_t plat_ms(void) { return now_ms; }
 uint32_t plat_buttons(void) { return held_btn; }
 uint32_t plat_keys(void) { return held_keys; }
+uint32_t plat_pads(void) { return 0; }
 int32_t plat_enc(int role)
 {
     int32_t v = enc_acc[role];

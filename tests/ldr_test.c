@@ -86,6 +86,11 @@ static int ldr_erase(uint32_t off)
     memset(nor + off, 0xFF, 0x1000);
     return 0;
 }
+#if BOARD_SMK37
+#define T_APP_HI 0x9D000u                  /* the SMK's app area end (ldr_core.c LDR_APP_HI) */
+#else
+#define T_APP_HI 0x93000u
+#endif
 static int ldr_prog(uint32_t off, const void *p, uint32_t n)
 {
     const uint8_t *s = p;

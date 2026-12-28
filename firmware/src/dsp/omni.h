@@ -9,6 +9,7 @@ const om_param_t *om_param_info(int p);
 void om_init(void);
 void om_set(int p, int value);
 void om_trigger(int key, int velocity);
+void om_trigger_at(int key, int velocity, int step);   /* SMK: a pad hit lands on its own step */
 void om_panic(void);
 void om_render(int32_t *out, uint32_t n, uint32_t gain_q12);
 const char *om_sample_name(int key);

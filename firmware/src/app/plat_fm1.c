@@ -14,6 +14,11 @@ uint32_t plat_buttons(void)
 }
 
 uint32_t plat_keys(void) { return fm1_in.notes & ((1u << NKEYS) - 1u); }
+#if BOARD_SMK37
+uint32_t plat_pads(void) { return (uint32_t)fm1_in.pnotes & 0xFFFFu; }   /* the 16 pads, as white keys 0..15 */
+#else
+uint32_t plat_pads(void) { return 0; }
+#endif
 
 int32_t plat_enc(int role)
 {
@@ -27,6 +32,7 @@ uint32_t plat_master(void) { return master_q12; }
 
 /* LEDs: the picture is built off-line and copied one byte per column (Felucca: clearing
  * and relighting would let the 10 kHz scan catch the dark gap and flicker) */
+#if !BOARD_SMK37
 static uint8_t led_pos[FM1_NKEY];
 static void led_pos_init(void)
 {
@@ -39,6 +45,7 @@ static void led_pos_init(void)
                     led_pos[id] = (uint8_t)((p << 3) | r);
     }
 }
+#endif
 /* Glow: every button not lit is lit dim, on one scan frame in GLOW_DIV (the HAL's fm1_led_dim) */
 #define GLOW_DIV 4u
 static uint8_t glow_on = 1;
@@ -47,6 +54,18 @@ void plat_glow(int on) { glow_on = (uint8_t)(on != 0); }
  * column 8, row PA5 (found on the device). Green, unless recording. */
 static uint8_t play_red;
 void plat_play_red(int red) { play_red = (uint8_t)(red != 0); }
+#if BOARD_SMK37
+/* SMK-37: button LEDs by button id (smk_input.h); the 16 pads show the step grid (ui.c smk_padleds),
+ * not key LEDs, so the key half of the picture is dropped. PLAY's red LED is id 18. */
+void plat_leds(uint32_t buttons, uint32_t keys)
+{
+    uint32_t i;
+    (void)keys;
+    for (i = 0; i < NB; i++)
+        fm1_led_key(panel.btn[i], (buttons >> i) & 1u);
+    fm1_led_key(18u, play_red);
+}
+#else
 void plat_leds(uint32_t buttons, uint32_t keys)
 {
     uint8_t nl[FM1_NCOL] = {0}, dl[FM1_NCOL] = {0};
@@ -70,6 +89,7 @@ void plat_leds(uint32_t buttons, uint32_t keys)
     }
     fm1_led_dim_div = glow_on ? GLOW_DIV : 0u;
 }
+#endif
 
 /* MIDI: Felucca's rings carry 4-byte USB-MIDI event packets, byte 0 = cable / CIN */
 int plat_midi_in(uint32_t *pkt)

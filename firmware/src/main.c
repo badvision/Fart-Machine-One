@@ -8,10 +8,18 @@
 #include "fm1_sys.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
+#include "fm1_cc.h"
+#if BOARD_SMK37
+#include "smk_input.h"                    /* SMK-37 Pro: keys, buttons, encoders, LEDs, pads, faders, wheels */
+#include "smk_compat.h"                   /* (the FM-1 LED glow and animations: none on the SMK) */
+#else
 #include "fm1_input.h"
+#endif
 #include "fm1_timer.h"
 #include "fm1_audio.h"
-#include "fm1_adc.h"
+#if !BOARD_SMK37
+#include "fm1_adc.h"                      /* (smk_input.h carries fm1_adc_read / fm1_adc_init on the SMK) */
+#endif
 #include "fm1_lcd_hw.h"
 #include "fm1_flash.h"
 #include "fm1_xip.h"
@@ -22,6 +30,10 @@
 #include "gfx.c"
 
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR) */
+#if BOARD_SMK37
+volatile int16_t smk_bend14;      /* the pitch wheel, -8192..8191 (main_fm1.c smk_wheels) */
+volatile uint8_t smk_modw;        /* the mod wheel, 0..127: vibrato depth in the engine */
+#endif
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 static inline int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 

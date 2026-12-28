@@ -242,6 +242,52 @@ static void splash(void)
     lcd_sync();
 }
 
+#if BOARD_SMK37
+/* the wheels (stock: mux C address 4 = pitch, 5 = mod), self-calibrating: the pitch wheel's rest is its centre
+ * (taken at power-on, followed slowly while it rests), each wheel's range grows to what it has reached. Pitch: a
+ * 14-bit bend -8192..8191 with a dead band around the centre; mod: 0..127, up (lower raw) = more. The engine
+ * plays them as playback-rate bend and vibrato (omni.c) */
+static void smk_wheels(void)
+{
+    enum { DEAD = 12, SPAN0 = 80, MOD_LO = 485, MOD_HI = 615 };
+    static int32_t pc, plo, phi, mlo, mhi, rest;
+    int32_t p = fm1_in.wheel[0], m = fm1_in.wheel[1], d, b, mw;
+    if (fm1_in.frames < 300u)                     /* (the readings settle) */
+        return;
+    if (!pc) {
+        pc = p;
+        plo = p - SPAN0;
+        phi = p + SPAN0;
+        mlo = m < MOD_LO ? m : MOD_LO;
+        mhi = m > MOD_HI ? m : MOD_HI;
+    }
+    if (p < plo)
+        plo = p;
+    if (p > phi)
+        phi = p;
+    if (m < mlo)
+        mlo = m;
+    if (m > mhi)
+        mhi = m;
+    d = p - pc;
+    if (d > -DEAD && d < DEAD) {
+        b = 0;
+        if (++rest > 200) {                        /* resting: the centre follows a slow drift */
+            pc += d > 0 ? 1 : d < 0 ? -1 : 0;
+            rest = 0;
+        }
+    } else {
+        rest = 0;
+        b = d > 0 ? (d - DEAD) * 8191 / (phi - pc - DEAD > 1 ? phi - pc - DEAD : 1)
+                  : (d + DEAD) * 8192 / (pc - plo - DEAD > 1 ? pc - plo - DEAD : 1);
+        b = clamp(b, -8192, 8191);
+    }
+    mw = mhi - m <= DEAD ? 0 : (mhi - m - DEAD) * 127 / (mhi - mlo - DEAD > 1 ? mhi - mlo - DEAD : 1);
+    smk_bend14 = (int16_t)b;
+    smk_modw = (uint8_t)clamp(mw, 0, 127);
+}
+#endif
+
 static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
@@ -279,8 +325,16 @@ static void fm1_main(void)
     om_dbg.max_us = 0;
     fm1_input_init();
     fm1_adc_init();
+#if BOARD_SMK37
+    if (flash_ok)
+        smk_trim_load(fm1_xip_ptr(SMK_TRIM_FLASH));   /* the factory key / pad velocity curves (USRTRIM, read only) */
+    st_owner_check();                             /* the store's owner tag (FRTMACH), before any store read */
+    smk_pad_grid = 1;                             /* the pads are the 16-step grid */
+#else
     panel_init();
     led_pos_init();
+#endif
+
     om_init();
     project_load();                                 /* defaults when nothing (or another format) is saved */
     project_apply();
@@ -295,7 +349,7 @@ static void fm1_main(void)
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_delay_ms(30);
-    if ((fm1_in.buttons & 3u) == 3u)
+    if ((fm1_in.buttons & FM1_OCT_BOTH) == FM1_OCT_BOTH)
         panel_setup();                              /* OCT- + OCT+ held at power-on */
     fm1_delay_ms(400);
     ui_init();
@@ -355,6 +409,9 @@ static void fm1_main(void)
         } else {
             ui_input_only();
         }
+#if BOARD_SMK37
+        smk_wheels();                               /* (bends follow the wheel, not the screen) */
+#endif
     }
 }
 
