@@ -6,7 +6,26 @@ instruments.
 
 ![Fart Machine One screen](docs/images/screen-playing.png)
 
-**M-Vave SMK-37:** see [SMK-37 instructions](SMK37.md).
+**M-Vave SMK-37:** the same firmware also builds for the SMK-37 (Pro, Elite, MKE-P37). See
+[SMK37.md](SMK37.md) for the control mapping, and the `smk37-900` release for the three SMK packages
+(`fart-machine-one-smk37.fwsc`, `-elite.fwsc`, `-mke.fwsc`). Install them exactly like the FM-1 package
+above; each carries its model's identity, so the unit's stock package still works as the way back.
+
+## SMK-37 controls
+
+On the SMK-37 the FM-1's controls land as follows (full table in [SMK37.md](SMK37.md)):
+
+| SMK-37 | Fart Machine One |
+| --- | --- |
+| middle 27 keys F3..G5 | the FM-1's 27 keys (velocity from the factory curves) |
+| lowest 5 / highest 5 keys | play samples through the normal key path |
+| 16 pads | the 16-step sequencer grid: a strike lands on its own step and flashes teal; the playhead glows, recorded steps sit dim |
+| faders 1..4 | the four dials: reverb, delay, delay time, delay repeats (soft takeover) |
+| pitch / mod wheels | playback-rate bend / vibrato |
+| K1 / K2 | MASTER / SELECT (tempo) |
+| K5..K8 | the four dials |
+| SEQ PLAY / SEQ REC | PLAY / REC (one toggle per press; holding SEQ PLAY also stops) |
+| KNOB BANK, FADER BANK, <, > | unused |
 
 ## Install: from download to first fart
 
@@ -188,7 +207,8 @@ character sprites or existing character reference were used. Inherited code and
 the licensed Terminus font remain credited separately. See LICENSING.md and
 `docs/ARTWORK-PROVENANCE.md`.
 
-Package identity: **FM-1_703**. See [BUILDING.md](BUILDING.md) for the source build
+Package identity: **FM-1_703** (FM-1), **SMK-37 Pro_900** / **SMK-37 Elite_900** / **MKE-P37_900** (SMK-37).
+See [BUILDING.md](BUILDING.md) for the source build
 and [LICENSING.md](LICENSING.md) for code, audio and third-party notices.
 Native/browser CPU figures are not an FM-1 timing measurement.
 
