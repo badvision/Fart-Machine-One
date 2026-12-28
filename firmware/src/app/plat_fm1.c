@@ -15,7 +15,7 @@ uint32_t plat_buttons(void)
 
 uint32_t plat_keys(void) { return fm1_in.notes & ((1u << NKEYS) - 1u); }
 #if BOARD_SMK37
-uint32_t plat_pads(void) { return (uint32_t)fm1_in.pnotes & 0xFFFFu; }   /* the 16 pads, as white keys 0..15 */
+uint32_t plat_pads(void) { return fm1_in.pnotes; }   /* the 16 pads, note-key bits (up to 26), UI maps via SMK_WHITE_NOTE */
 #else
 uint32_t plat_pads(void) { return 0; }
 #endif
